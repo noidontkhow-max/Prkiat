@@ -1,4 +1,67 @@
 --!nocheck
+
+--[[
+# VENICE HUB
+
+> A WindUI-based script designed for testing and utility in private environments.
+
+## Author & Official Source
+- **Author:** Prkiat (Another name is Aquozx)
+- **Official Release Source:** https://discord.gg/rUu7dcDzwS
+- **Current Version:** V1.4 (Updated: 24/12/2026)
+- **SHA-256:** b470f5df5fad6d8a6f352e7780401b025e5f7ad261f12666526141aa77b5fee7
+- **Notice:** Any re-uploads elsewhere without credit or claiming authorship are unauthorized.
+
+## Main Features
+- **Lock Hub:** Multi-target, Focus Mode, 11 lock/fling modes, Oracle v3 (prediction + adaptive delay learning).
+- **Assassinate / Hyperion / Venice Lock:** Target-tracking and dash/slash modes.
+- **Aegis / Vanta / Diagnostic:** Altitude anchor, curved dash, and diagnostic test suite.
+- **Settings:** UI scale, toggle key (`RightShift`), auto-save config (`VeniceHub/settings.json`).
+
+## Usage
+1. Run exclusively from the **official source** above.
+2. Press **RightShift** to open/close the interface.
+
+## Terms of Use
+All rights reserved. Do not re-upload, modify, or redistribute as your own work without permission.
+
+## Changelog
+- **V1.4:** Added Oracle v3, unified config save/load, added Diagnostic tab.
+
+---
+
+# VENICE HUB (Tiếng Việt)
+
+> Script giao diện WindUI phục vụ thử nghiệm & tiện ích trong môi trường riêng.
+
+## Tác giả & Nguồn chính chủ
+- **Tác giả:** Prkiat (tên khác là Aquozx)
+- **Nguồn phát hành duy nhất:** https://discord.gg/rUu7dcDzwS
+- **Phiên bản hiện tại:** V1.4 (Cập nhật: 24/12/2026)
+- **SHA-256:** b470f5df5fad6d8a6f352e7780401b025e5f7ad261f12666526141aa77b5fee7
+- **Lưu ý:** Mọi bản re-upload ở nơi khác không ghi nguồn hoặc tự nhận tác giả đều không phải bản chính chủ.
+
+## Tính năng chính
+- **Lock Hub:** Đa mục tiêu, Focus Mode, 11 kiểu lock/fling, Oracle v3 (dự đoán + tự học độ trễ).
+- **Assassinate / Hyperion / Venice Lock:** Các chế độ hỗ trợ bám mục tiêu và dash/slash.
+- **Aegis / Vanta / Diagnostic:** Neo độ cao, lướt đường cong, bộ test thông số.
+- **Cài đặt:** Scale UI, phím mở hub (`RightShift`), tự lưu cấu hình `VeniceHub/settings.json`.
+
+## Sử dụng
+1. Chạy từ **nguồn chính chủ** phía trên.
+2. Nhấn **RightShift** để mở/đóng giao diện.
+
+## Quy định sử dụng
+Bảo lưu mọi quyền. Vui lòng không re-upload, chỉnh sửa hoặc nhận làm sản phẩm của mình khi chưa có sự đồng ý.
+
+## Lịch sử cập nhật
+- **V1.4:** Thêm Oracle v3, gộp lưu/nạp cấu hình, thêm tab Diagnostic.
+
+**A few notes: The creator of this script is using Venice AI. You can create a similar script yourself, so please don't steal my script.**
+
+**1 số thông tin nhỏ: người làm ra script này đang dùng Venice AI để làm script, bản thân bạn cũng có thể tự tạo 1 script tương tự nên tôi mong các bạn sẽ không đánh cắp script của tôi.**
+]]
+
 --[[ VENICE HUB — WindUI
      Mỗi tab bọc pcall, lỗi hiện thành bảng đỏ riêng. Có đánh dấu tiến trình. ]]
 
