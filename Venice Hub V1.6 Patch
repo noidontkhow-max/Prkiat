@@ -1,0 +1,1950 @@
+--!nocheck
+
+--[[
+# VENICE HUB
+
+> A WindUI-based script designed for testing and utility in private environments.
+
+## Author & Official Source
+- **Author:** Prkiat (Another name is Aquozx)
+- **Official Release Source:** https://discord.gg/rUu7dcDzwS
+- **Current Version:** V1.6 (Updated: 25/12/2026)
+- **SHA-256:** 798634857b71451fd69011e598eafd56d1caf71bf610e6a29f5a875d7b2dc89f
+- **Notice:** Any re-uploads elsewhere without credit or claiming authorship are unauthorized.
+
+## Main Features
+- **Lock Hub:** Multi-target, Focus Mode, 11 lock/fling modes, Oracle v3 (prediction + adaptive delay learning).
+- **Assassinate / Hyperion / Venice Lock:** Target-tracking and dash/slash modes.
+- **Aegis / Vanta / Diagnostic:** Altitude anchor, curved dash, and diagnostic test suite.
+- **Settings:** UI scale, toggle key (`RightShift`), auto-save config (`VeniceHub/settings.json`).
+
+## Usage
+1. Run exclusively from the **official source** above.
+2. Press **RightShift** to open/close the interface.
+
+## Terms of Use
+All rights reserved. Do not re-upload, modify, or redistribute as your own work without permission.
+
+## Changelog
+- **V1.4:** Added Oracle v3, unified config save/load, added Diagnostic tab.
+
+---
+
+# VENICE HUB (Tiếng Việt)
+
+> Script giao diện WindUI phục vụ thử nghiệm & tiện ích trong môi trường riêng.
+
+## Tác giả & Nguồn chính chủ
+- **Tác giả:** Prkiat (tên khác là Aquozx)
+- **Nguồn phát hành duy nhất:** https://discord.gg/rUu7dcDzwS
+- **Phiên bản hiện tại:** V1.6 (Cập nhật: 25/12/2026)
+- **SHA-256:** 798634857b71451fd69011e598eafd56d1caf71bf610e6a29f5a875d7b2dc89f
+- **Lưu ý:** Mọi bản re-upload ở nơi khác không ghi nguồn hoặc tự nhận tác giả đều không phải bản chính chủ.
+
+## Tính năng chính
+- **Lock Hub:** Đa mục tiêu, Focus Mode, 11 kiểu lock/fling, Oracle v3 (dự đoán + tự học độ trễ).
+- **Assassinate / Hyperion / Venice Lock:** Các chế độ hỗ trợ bám mục tiêu và dash/slash.
+- **Aegis / Vanta / Diagnostic:** Neo độ cao, lướt đường cong, bộ test thông số.
+- **Cài đặt:** Scale UI, phím mở hub (`RightShift`), tự lưu cấu hình `VeniceHub/settings.json`.
+
+## Sử dụng
+1. Chạy từ **nguồn chính chủ** phía trên.
+2. Nhấn **RightShift** để mở/đóng giao diện.
+
+## Quy định sử dụng
+Bảo lưu mọi quyền. Vui lòng không re-upload, chỉnh sửa hoặc nhận làm sản phẩm của mình khi chưa có sự đồng ý.
+
+## Lịch sử cập nhật
+- **V1.4:** Thêm Oracle v3, gộp lưu/nạp cấu hình, thêm tab Diagnostic.
+
+**A few notes: The creator of this script is using Venice AI. You can create a similar script yourself, so please don't steal my script.**
+
+**1 số thông tin nhỏ: người làm ra script này đang dùng Venice AI để làm script, bản thân bạn cũng có thể tự tạo 1 script tương tự nên tôi mong các bạn sẽ không đánh cắp script của tôi.**
+]]
+
+--[[ Venice Hub v8 — bản đầy đủ
+     - 9 module chính đã trả lại
+     - Đánh qua Network remote (M1Down/M1Up/Skill/FrontDash/SideDash/FDown/FUp/Space/Freefall)
+     - Target list: Player (UserId dương) + Dummy (IsDummy, UserId -51)
+     - Pause arbitration + stop registry
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Stats = game:GetService("Stats")
+local HttpService = game:GetService("HttpService")
+local TweenService = game:GetService("TweenService")
+local WS = workspace
+local LP = Players.LocalPlayer
+local Camera = WS.CurrentCamera
+local loading = true
+
+print("[VH] boot")
+
+-- ============================================================
+-- ERROR PANEL
+-- ============================================================
+local function bootErr(msg)
+	pcall(function()
+		local old = LP.PlayerGui:FindFirstChild("VHError")
+		if old then old:Destroy() end
+		local g = Instance.new("ScreenGui")
+		g.Name = "VHError"; g.ResetOnSpawn = false; g.DisplayOrder = 999
+		g.Parent = LP:WaitForChild("PlayerGui")
+		local f = Instance.new("Frame")
+		f.Size = UDim2.fromOffset(330, 210)
+		f.Position = UDim2.new(0.5, -165, 0.12, 0)
+		f.BackgroundColor3 = Color3.fromRGB(32, 10, 12)
+		f.BorderSizePixel = 0; f.Parent = g
+		local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 8); c.Parent = f
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.new(1, -20, 1, -20); t.Position = UDim2.fromOffset(10, 10)
+		t.BackgroundTransparency = 1
+		t.Text = "Venice Hub lỗi:\n\n" .. tostring(msg)
+		t.TextColor3 = Color3.fromRGB(255, 190, 190)
+		t.Font = Enum.Font.Code; t.TextSize = 10; t.TextWrapped = true
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.TextYAlignment = Enum.TextYAlignment.Top; t.Parent = f
+	end)
+	print("[VH] LỖI: " .. tostring(msg))
+end
+
+-- ============================================================
+-- WINDUI LOADER
+-- ============================================================
+-- Dùng cùng cơ chế nạp WindUI đã có trong Venice Hub V1.4.
+-- Không lấy WindUI từ cache/global vì có thể đó là object cũ hoặc GUI instance.
+local SOURCES = {
+	-- Dùng bản phát hành cố định theo hướng dẫn chính thức của WindUI.
+	"https://github.com/Footagesus/WindUI/releases/download/1.6.66/main.lua",
+	"https://github.com/Footagesus/WindUI/releases/latest/download/main.lua",
+}
+
+local WindUI
+local tried = {}
+for i, url in ipairs(SOURCES) do
+	print("[VH] thử nguồn WindUI " .. i)
+	local ok, res = pcall(function()
+		local src = game:HttpGet(url, true)
+		local fn = loadstring(src)
+		if not fn then error("loadstring trả về nil") end
+		return fn()
+	end)
+	if ok and type(res) == "table" and type(res.CreateWindow) == "function" then
+		WindUI = res
+		print("[VH] WindUI nạp thành công từ nguồn " .. i)
+		break
+	end
+	tried[#tried + 1] = "Nguồn " .. i .. ": " .. tostring(ok and "module không có CreateWindow hợp lệ" or res)
+	task.wait(0.2)
+end
+
+if not WindUI then
+	bootErr("Không tải được WindUI.\n\n" .. table.concat(tried, "\n"))
+	return
+end
+
+local function notify(title, content)
+	pcall(function()
+		WindUI:Notify({ Title = title, Content = content, Duration = 3.5, Icon = "info" })
+	end)
+end
+
+-- WindUI 1.6.x truy cập WindUI.ScreenGui.Window trực tiếp trong CreateWindow.
+-- Một số môi trường không gắn Folder con từ danh sách children khi tạo ScreenGui,
+-- nên bảo đảm Folder này tồn tại trước khi gọi thư viện.
+local windGui = WindUI.ScreenGui
+if typeof(windGui) ~= "Instance" or not windGui:IsA("ScreenGui") then
+	bootErr("WindUI.ScreenGui không hợp lệ: " .. tostring(typeof(windGui)))
+	return
+end
+local windowFolder = windGui:FindFirstChild("Window")
+if not windowFolder then
+	windowFolder = Instance.new("Folder")
+	windowFolder.Name = "Window"
+	windowFolder.Parent = windGui
+end
+
+local okWin, Window = pcall(function()
+	return WindUI:CreateWindow({
+		Title = "Venice Hub", Icon = "sparkles", Author = "Venice",
+		Folder = "VeniceHub", Size = UDim2.fromOffset(560, 440),
+		Transparent = true, Theme = "Dark", SideBarWidth = 175, HasOutline = false,
+	})
+end)
+if not okWin or not Window then bootErr("CreateWindow: " .. tostring(Window)); return end
+print("[VH] window ok")
+
+-- ============================================================
+-- SAVE
+-- ============================================================
+local SAVE_DIR = "VeniceHub"
+local SAVE_PATH = SAVE_DIR .. "/config.json"
+local Save, Apply = {}, {}
+local saveQueued = false
+
+local function writeSave()
+	pcall(function()
+		if makefolder and isfolder and not isfolder(SAVE_DIR) then makefolder(SAVE_DIR) end
+		writefile(SAVE_PATH, HttpService:JSONEncode(Save))
+	end)
+end
+
+local function queueSave()
+	if loading or saveQueued then return end
+	saveQueued = true
+	task.delay(1.2, function() saveQueued = false; writeSave() end)
+end
+
+local function set(k, v) Save[k] = v; queueSave() end
+
+local function readSave()
+	local ok, raw = pcall(function() return readfile(SAVE_PATH) end)
+	if not ok or not raw then return {} end
+	local ok2, data = pcall(function() return HttpService:JSONDecode(raw) end)
+	if ok2 and type(data) == "table" then return data end
+	return {}
+end
+
+-- ============================================================
+-- STATE
+-- ============================================================
+local S = { targets = {}, pending = {}, single = nil, active = nil, prev = nil }
+
+local function takeOver(n)
+	if S.active == n then return end
+	S.prev = S.active; S.active = n
+end
+local function giveBack(n)
+	if S.active == n then S.active = S.prev end
+	S.prev = nil
+end
+
+local stops = {}
+local function regStop(fn) stops[#stops + 1] = fn end
+local function stopAll()
+	for i = #stops, 1, -1 do pcall(stops[i]) end
+	S.active, S.prev = nil, nil
+end
+
+local function myRoot()
+	local c = LP.Character
+	return c and c:FindFirstChild("HumanoidRootPart")
+end
+local function myHum()
+	local c = LP.Character
+	return c and c:FindFirstChildOfClass("Humanoid")
+end
+local function rootOf(ch) return ch and ch:FindFirstChild("HumanoidRootPart") end
+local function tRoot(t)
+	if not t or not t.Parent then return nil end
+	if t:IsA("Player") then return rootOf(t.Character) end
+	return rootOf(t)
+end
+local function tHum(t)
+	if not t or not t.Parent then return nil end
+	if t:IsA("Player") then
+		local ch = t.Character
+		return ch and ch:FindFirstChildOfClass("Humanoid")
+	end
+	return t:FindFirstChildOfClass("Humanoid")
+end
+local function tChar(t)
+	if not t then return nil end
+	if t:IsA("Player") then return t.Character end
+	return t
+end
+
+-- Spectator chỉ thay CameraSubject; không thay đổi vị trí hoặc trạng thái target.
+local spectator = {
+	active = false,
+	target = nil,
+	savedSubject = nil,
+	savedType = nil,
+}
+
+local function stopSpectator()
+	local cam = WS.CurrentCamera
+	if cam then
+		local subject = spectator.savedSubject
+		if not subject or not subject.Parent then subject = myHum() end
+		if subject then pcall(function() cam.CameraSubject = subject end) end
+		if spectator.savedType then pcall(function() cam.CameraType = spectator.savedType end) end
+	end
+	spectator.active = false
+	spectator.target = nil
+	spectator.savedSubject = nil
+	spectator.savedType = nil
+end
+
+local function startSpectator(target)
+	local cam = WS.CurrentCamera
+	local hum = tHum(target)
+	if not cam or not hum then return false end
+	if not spectator.active then
+		spectator.savedSubject = cam.CameraSubject
+		spectator.savedType = cam.CameraType
+	end
+	spectator.active = true
+	spectator.target = target
+	pcall(function()
+		cam.CameraType = Enum.CameraType.Custom
+		cam.CameraSubject = hum
+	end)
+	return true
+end
+
+local function refreshSpectatorTarget()
+	if not spectator.active then return end
+	local target = spectator.target
+	if not target or not target.Parent then
+		stopSpectator()
+		return
+	end
+	local hum = tHum(target)
+	local cam = WS.CurrentCamera
+	if hum and cam and cam.CameraSubject ~= hum then
+		pcall(function() cam.CameraSubject = hum end)
+	end
+end
+
+local function addSpectatorControls(section, getTarget)
+	section:Button({ Title = "Spectator Mode", Icon = "eye", Callback = function()
+		local target = getTarget()
+		if not startSpectator(target) then
+			notify("Spectator", "Chưa có mục tiêu hợp lệ để quan sát")
+		else
+			notify("Spectator", "Đang quan sát mục tiêu")
+		end
+	end })
+	section:Button({ Title = "Dừng Spectator", Icon = "eye-off", Callback = stopSpectator })
+end
+
+local function ping()
+	local ok, v = pcall(function()
+		return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+	end)
+	if ok and type(v) == "number" then return math.clamp(v / 1000, 0.02, 0.4) end
+	return 0.06
+end
+
+-- ============================================================
+-- NETWORK REMOTE
+-- ============================================================
+local function netNode()
+	local ch = LP.Character
+	return ch and ch:FindFirstChild("Network")
+end
+
+local function net(req, extra)
+	local n = netNode()
+	if not n then return end
+	local t = { Request = req }
+	if extra then for k, v in pairs(extra) do t[k] = v end end
+	pcall(function() n:FireServer(t) end)
+end
+
+local function m1down() net("M1Down") end
+local function m1up() net("M1Up") end
+local function skill(i) net("Skill", { Number = tostring(i) }) end
+local function frontDash(b) net("FrontDash", { Bool = b and true or false }) end
+local function sideDash(dir) net("SideDashEffects", { Direction = dir }) end
+local function blockDown() net("FDown") end
+local function blockUp() net("FUp") end
+local function jumpDown() net("SpaceDown") end
+local function jumpUp() net("SpaceUp") end
+local function freefallF() net("FreefallF") end
+
+-- ============================================================
+-- ATTACK HOOK
+-- ============================================================
+local attackHooks = {}
+local hooked = false
+
+local function hookAttack()
+	if hooked then return end
+	hooked = true
+	local ok, mt = pcall(getrawmetatable, game)
+	if not ok or not mt or not mt.__namecall then return end
+	local old = mt.__namecall
+	pcall(setreadonly, mt, false)
+	mt.__namecall = newcclosure(function(self, ...)
+		if getnamecallmethod() == "FireServer" and typeof(self) == "Instance" and self.Name == "Network" then
+			local a = ...
+			if type(a) == "table" and a.Request == "M1Down" then
+				for _, f in ipairs(attackHooks) do pcall(f) end
+			end
+		end
+		return old(self, ...)
+	end)
+	pcall(setreadonly, mt, true)
+end
+
+-- ============================================================
+-- TARGET LIST
+-- ============================================================
+local dummyCache = {}
+
+local function considerDummy(m)
+	if not m:IsA("Model") then return end
+	if m:GetAttribute("IsDummy") ~= true then return end
+	local id = m:GetAttribute("UserId")
+	if type(id) ~= "number" then return end
+	if not m:FindFirstChildOfClass("Humanoid") then return end
+	if not m:FindFirstChild("HumanoidRootPart") then return end
+	if LP.Character and m:IsDescendantOf(LP.Character) then return end
+	dummyCache[m] = id
+end
+
+local function scanDummies()
+	for _, c in ipairs(WS:GetChildren()) do
+		if c:IsA("Model") then
+			considerDummy(c)
+			for _, gc in ipairs(c:GetChildren()) do considerDummy(gc) end
+		end
+	end
+	for m in pairs(dummyCache) do
+		if not m.Parent then dummyCache[m] = nil end
+	end
+end
+
+WS.DescendantAdded:Connect(function(d)
+	if d:IsA("Model") then considerDummy(d) end
+end)
+
+local targetDrop, lastSig = nil, ""
+local singleTargetDrops = {}
+
+local function registerSingleTargetDrop(drop)
+	singleTargetDrops[#singleTargetDrops + 1] = drop
+end
+
+local function buildPick()
+	local labels, l2id, id2inst = {}, {}, {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= LP then
+			local label = "[P] " .. p.Name
+			labels[#labels + 1] = label
+			l2id[label] = p.UserId
+			id2inst[p.UserId] = { inst = p, label = label }
+		end
+	end
+	local dl = {}
+	for m, id in pairs(dummyCache) do
+		if m.Parent then dl[#dl + 1] = { m = m, id = id } end
+	end
+	table.sort(dl, function(a, b)
+		if a.id ~= b.id then return a.id < b.id end
+		return a.m.Name < b.m.Name
+	end)
+	for _, e in ipairs(dl) do
+		local label = string.format("[D] %s #%d", e.m.Name, e.id)
+		if not l2id[label] then
+			labels[#labels + 1] = label
+			l2id[label] = e.id
+			id2inst[e.id] = { inst = e.m, label = label }
+		end
+	end
+	return labels, l2id, id2inst
+end
+
+local function keepLabels(l2id)
+	local keep = {}
+	for label, id in pairs(l2id) do
+		if S.targets[id] then keep[#keep + 1] = label end
+	end
+	return keep
+end
+
+local function refreshTargets()
+	if not targetDrop then return end
+	local labels, l2id, id2inst = buildPick()
+	for id in pairs(S.pending) do
+		local e = id2inst[id]
+		if e then S.targets[id] = e.inst; S.pending[id] = nil end
+	end
+
+	if S.single then
+		local found = false
+		for _, e in pairs(id2inst) do
+			if e.inst == S.single then found = true; break end
+		end
+		if not found then S.single = nil end
+	end
+
+	local sig = table.concat(labels, "|")
+	if sig ~= lastSig then
+		lastSig = sig
+		pcall(function() targetDrop:Refresh(labels) end)
+		for _, drop in ipairs(singleTargetDrops) do
+			pcall(function() drop:Refresh(labels) end)
+		end
+		pcall(function() targetDrop:Select(keepLabels(l2id)) end)
+	end
+
+	local selectedLabel
+	if S.single then
+		for _, e in pairs(id2inst) do
+			if e.inst == S.single then selectedLabel = e.label; break end
+		end
+	end
+	if selectedLabel then
+		for _, drop in ipairs(singleTargetDrops) do
+			pcall(function() drop:Select(selectedLabel) end)
+		end
+	end
+	refreshSpectatorTarget()
+end
+
+local function pickById(label)
+	local _, l2id, id2inst = buildPick()
+	local id = l2id[label]
+	local e = id and id2inst[id]
+	return e and e.inst or nil
+end
+
+local function getFirstLockTarget()
+	local labels, l2id, id2inst = buildPick()
+	for _, label in ipairs(labels) do
+		local id = l2id[label]
+		if id and S.targets[id] and id2inst[id] then
+			return id2inst[id].inst
+		end
+	end
+	return nil
+end
+
+local function build(name, fn)
+	local ok, err = pcall(fn)
+	if not ok then
+		print("[VH] tab " .. name .. " lỗi: " .. tostring(err))
+		bootErr("Tab " .. name .. " lỗi:\n" .. tostring(err))
+	end
+	print("[VH] tab " .. name .. " xong")
+end
+
+-- ============================================================
+-- TAB 1 — LOCK HUB
+-- ============================================================
+build("Lock", function()
+	local Tab = Window:Tab({ Title = "Lock Hub", Icon = "crosshair" })
+	local SecA = Tab:Section({ Title = "Mục tiêu" })
+
+	targetDrop = SecA:Dropdown({
+		Title = "Chọn mục tiêu", Values = {}, Value = {}, Multi = true, AllowNone = true,
+		Callback = function(list)
+			S.targets = {}
+			local _, l2id, id2inst = buildPick()
+			for _, label in ipairs(list or {}) do
+				local id = l2id[label]
+				if id and id2inst[id] then S.targets[id] = id2inst[id].inst end
+			end
+			if not loading then
+				local out = {}
+				for id in pairs(S.targets) do out[#out + 1] = id end
+				set("lh.ids", out)
+			end
+		end,
+	})
+
+	SecA:Button({ Title = "Chọn tất cả", Icon = "check-check", Callback = function()
+		local labels, l2id, id2inst = buildPick()
+		for _, label in ipairs(labels) do
+			local id = l2id[label]
+			if id and id2inst[id] then S.targets[id] = id2inst[id].inst end
+		end
+		pcall(function() targetDrop:Select(labels) end)
+	end })
+	SecA:Button({ Title = "Bỏ chọn", Icon = "x", Callback = function()
+		S.targets = {}
+		pcall(function() targetDrop:Select({}) end)
+	end })
+	addSpectatorControls(SecA, getFirstLockTarget)
+
+	local SecB = Tab:Section({ Title = "Kiểu" })
+	local LOCK_TYPES = { "Back", "Hexagonal", "Orbit", "Star", "Octagon",
+		"Square", "Triangle", "Twelve", "Stand", "Oracle", "Fling" }
+	local lockType, faceDir = "Back", "Forward"
+
+	SecB:Dropdown({ Title = "Lock type", Values = LOCK_TYPES, Value = "Back",
+		Callback = function(v) lockType = v; set("lh.type", v) end })
+	SecB:Dropdown({ Title = "Hướng mặt",
+		Values = { "Forward", "Backward", "Left", "Right" }, Value = "Forward",
+		Callback = function(v) faceDir = v; set("lh.face", v) end })
+
+	local dist, speed = 3, 8
+	SecB:Slider({ Title = "Khoảng cách", Step = 0.5,
+		Value = { Min = 0.5, Max = 30, Default = 3 },
+		Callback = function(v) dist = v; set("lh.dist", v) end })
+	SecB:Slider({ Title = "Tốc độ", Step = 1,
+		Value = { Min = 1, Max = 20, Default = 8 },
+		Callback = function(v) speed = v; set("lh.speed", v) end })
+
+	local SecC = Tab:Section({ Title = "Nâng cao" })
+	local focusMode, cluster = false, 0
+	SecC:Toggle({ Title = "Focus Mode", Value = false,
+		Callback = function(v) focusMode = v; set("lh.focus", v) end })
+	SecC:Slider({ Title = "Bán kính cụm", Step = 1,
+		Value = { Min = 0, Max = 40, Default = 0 },
+		Callback = function(v) cluster = v; set("lh.cluster", v) end })
+
+	local flingOn, flingPower = false, 10
+	local flingMethod = "BodyVelocity"
+	SecC:Toggle({ Title = "Fling", Value = false,
+		Callback = function(v) flingOn = v; set("lh.fling", v) end })
+	SecC:Dropdown({ Title = "Fling method",
+		Values = { "BodyVelocity", "LinearVelocity", "AlignPosition" },
+		Value = "BodyVelocity",
+		Callback = function(v) flingMethod = v; set("lh.flingm", v) end })
+	SecC:Slider({ Title = "Lực fling", Step = 1,
+		Value = { Min = 1, Max = 60, Default = 10 },
+		Callback = function(v) flingPower = v; set("lh.flingp", v) end })
+
+	local ORC = { bias = 0, step = 0.02, hits = 0, swings = 0 }
+	SecC:Paragraph({ Title = "Oracle", Desc = "Tự đo hit/swing để chỉnh độ bù." })
+	SecC:Button({ Title = "Reset Oracle", Icon = "rotate-ccw", Callback = function()
+		ORC.bias, ORC.step, ORC.hits, ORC.swings = 0, 0.02, 0, 0
+	end })
+
+	local function faceCF(rp, tp)
+		local look = tp - rp
+		if look.Magnitude < 0.01 then return CFrame.new(rp) end
+		look = look.Unit
+		if faceDir == "Forward" then return CFrame.new(rp, tp) end
+		if faceDir == "Backward" then return CFrame.new(rp, rp - look) end
+		local up = Vector3.new(0, 1, 0)
+		if faceDir == "Left" then return CFrame.new(rp, rp + look:Cross(up).Unit) end
+		return CFrame.new(rp, rp - look:Cross(up).Unit)
+	end
+
+	local function circlePoints(c, r, n)
+		local o = {}
+		for i = 1, n do
+			local a = (i - 1) * (2 * math.pi / n)
+			o[i] = Vector3.new(c.X + math.cos(a) * r, c.Y, c.Z + math.sin(a) * r)
+		end
+		return o
+	end
+
+	local ORDERS = {
+		Hexagonal = { 1, 4, 2, 5, 3, 6 }, Star = { 1, 3, 5, 2, 4 },
+		Octagon = { 1, 5, 2, 6, 3, 7, 4, 8 }, Square = { 1, 4, 2, 3 },
+		Triangle = { 1, 4, 2, 5, 3, 6 },
+		Twelve = { 1, 7, 2, 8, 3, 9, 4, 10, 5, 11, 6, 12 },
+	}
+
+	-- ---------- ORACLE: 4 mô hình + IMM + particle ----------
+	local orcStates = {}
+	local orcViz, orcTrail = nil, nil
+	local PART_N = 20
+
+	local function clampV(v, m)
+		if v.Magnitude > m then return v.Unit * m end
+		return v
+	end
+
+	local function newState(pos)
+		local s = {
+			pos = pos, vel = Vector3.zero, acc = Vector3.zero, t = os.clock(),
+			hist = {}, modes = { 0.25, 0.25, 0.25, 0.25 },
+			particles = {}, kp = pos, kv = Vector3.zero, lead = 0.06,
+		}
+		for _ = 1, PART_N do
+			s.particles[#s.particles + 1] = { p = pos, w = 1 / PART_N }
+		end
+		return s
+	end
+
+	local function predict(inst, tr)
+		local now = os.clock()
+		local pos = tr.Position
+		local vel = tr.AssemblyLinearVelocity
+		local s = orcStates[inst]
+		if not s then
+			s = newState(pos)
+			orcStates[inst] = s
+		end
+		local dt = math.clamp(now - s.t, 0.001, 0.25)
+		s.t = now
+
+		local acc = clampV((vel - s.vel) / dt, 900)
+		s.hist[#s.hist + 1] = { p = pos, v = vel, t = now }
+		if #s.hist > 12 then table.remove(s.hist, 1) end
+
+		local lead = math.clamp(ping() * 0.5 + ORC.bias + 0.02, 0.012, 0.28)
+		s.lead += (lead - s.lead) * 0.2
+		local L = s.lead
+
+		-- 4 mô hình
+		local preds = {
+			pos + vel * L,
+			pos + vel * L + acc * (0.5 * L * L),
+			pos + tr.CFrame.LookVector * math.max(vel.Magnitude, 1) * L,
+			pos + vel * L,
+		}
+
+		-- mô hình 4: bình phương tối thiểu trên lịch sử
+		if #s.hist >= 4 then
+			local n, st, sx, sy, sz, stt, stx, stz = 0, 0, 0, 0, 0, 0, 0, 0
+			local t0 = s.hist[1].t
+			for _, h in ipairs(s.hist) do
+				local tt = h.t - t0
+				n += 1
+				st += tt; stt += tt * tt
+				sx += h.p.X; sy += h.p.Y; sz += h.p.Z
+				stx += tt * h.p.X; stz += tt * h.p.Z
+			end
+			local den = n * stt - st * st
+			if math.abs(den) > 1e-6 then
+				local bx = (n * stx - st * sx) / den
+				local bz = (n * stz - st * sz) / den
+				local ax = (sx - bx * st) / n
+				local az = (sz - bz * st) / n
+				local tl = (now - t0) + L
+				preds[4] = Vector3.new(ax + bx * tl, pos.Y, az + bz * tl)
+			end
+		end
+
+		-- IMM: cập nhật xác suất theo sai số dự đoán trước đó
+		local total = 0
+		for i = 1, 4 do
+			local miss = (s.lastPred and (preds[i] - s.lastPred).Magnitude or 0)
+			s.modes[i] = s.modes[i] * math.exp(-miss * 0.35) + 1e-4
+			total += s.modes[i]
+		end
+		local ens = Vector3.zero
+		for i = 1, 4 do
+			s.modes[i] /= total
+			ens += preds[i] * s.modes[i]
+		end
+
+		-- particle filter
+		local sum = 0
+		for _, pa in ipairs(s.particles) do
+			pa.p = pa.p + (s.kv + Vector3.new(
+				(math.random() - 0.5) * 4,
+				(math.random() - 0.5) * 3,
+				(math.random() - 0.5) * 4)) * dt
+			local d = (pa.p - pos).Magnitude
+			pa.w = 1 / (d + 1)
+			sum += pa.w
+		end
+		local mean = Vector3.zero
+		for _, pa in ipairs(s.particles) do
+			pa.w /= sum
+			mean += pa.p * pa.w
+		end
+		if math.random() < 0.35 then
+			local pickW, acc2 = math.random(), 0
+			for _, pa in ipairs(s.particles) do
+				acc2 += pa.w
+				if acc2 >= pickW then pa.p = pos; break end
+			end
+		end
+
+		local blended = ens * 0.7 + mean * 0.3
+
+		-- alpha-beta lọc vị trí
+		local err = pos - s.kp
+		s.kp = s.kp + err * 0.5 + s.kv * dt
+		s.kv = s.kv + err * 0.12
+		local out = blended * 0.72 + s.kp * 0.28
+		out = Vector3.new(out.X, math.max(out.Y, pos.Y - 6), out.Z)
+
+		local disp = out - pos
+		local allow = math.max(10, math.min(60, vel.Magnitude * 0.35 + 12))
+		if disp.Magnitude > allow then out = pos + disp.Unit * allow end
+
+		s.vel, s.lastPred = vel, out
+		return out
+	end
+
+	-- ---------- FLING ----------
+	local lhLoop, lhPoint, lhAngle = nil, 1, 0
+	local lhFlingBodies, lhFlip, lhRefresh = nil, false, 0
+	local lhSavedCF, lhWaiting = nil, false
+
+	local function flingCleanup()
+		if type(lhFlingBodies) == "table" then
+			for _, o in ipairs(lhFlingBodies) do pcall(function() o:Destroy() end) end
+		elseif lhFlingBodies then
+			pcall(function() lhFlingBodies:Destroy() end)
+		end
+		lhFlingBodies, lhRefresh = nil, 0
+	end
+
+	local function makeFling(root, look)
+		local v = look.Unit * flingPower * 60
+		if flingMethod == "BodyVelocity" then
+			local b = Instance.new("BodyVelocity")
+			b.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+			b.Velocity = v; b.Parent = root
+			return b
+		elseif flingMethod == "LinearVelocity" then
+			local b = Instance.new("LinearVelocity")
+			b.MaxForce = 1e5; b.VectorVelocity = v
+			b.RelativeTo = Enum.ActuatorRelativeTo.World
+			local at = root:FindFirstChildOfClass("Attachment")
+			if not at then at = Instance.new("Attachment"); at.Parent = root end
+			b.Attachment0 = at; b.Parent = root
+			return b
+		end
+		local a = Instance.new("AlignPosition")
+		a.MaxForce = 1e5
+		a.Position = root.Position + look.Unit * 8
+		a.Mode = Enum.PositionAlignmentMode.OneAttachment
+		local at = root:FindFirstChildOfClass("Attachment")
+		if not at then at = Instance.new("Attachment"); at.Parent = root end
+		a.Attachment0 = at; a.Parent = root
+		return a
+	end
+
+	-- ---------- VÒNG LẶP ----------
+	local function lhStop(reason)
+		if lhLoop then lhLoop:Disconnect(); lhLoop = nil end
+		flingCleanup()
+		if orcViz then orcViz.Parent = nil end
+		if orcTrail then orcTrail.Parent = nil end
+		orcStates = {}
+		local r = myRoot()
+		if r then
+			r.AssemblyLinearVelocity = Vector3.zero
+			if lhSavedCF then r.CFrame = lhSavedCF end
+		end
+		giveBack("lock")
+		if reason then
+			print("[LOCK] tắt: " .. tostring(reason))
+			notify("Lock Hub tắt", tostring(reason))
+		end
+	end
+	regStop(function() if S.active == "lock" then lhStop("stopAll") end end)
+
+	local lhToggle
+
+	local function lhStart()
+		local r = myRoot()
+		if not r then notify("Lock Hub", "Chưa có nhân vật"); return false end
+		if not next(S.targets) then notify("Lock Hub", "Chưa chọn mục tiêu"); return false end
+		takeOver("lock")
+		lhSavedCF = r.CFrame
+		lhPoint, lhAngle, lhWaiting = 1, 0, false
+		hookAttack()
+		notify("Lock Hub", "BẬT")
+		print("[LOCK] bật")
+
+		if not orcViz then
+			orcViz = Instance.new("Part")
+			orcViz.Shape = Enum.PartType.Ball
+			orcViz.Size = Vector3.new(1.3, 1.3, 1.3)
+			orcViz.Material = Enum.Material.Neon
+			orcViz.Color = Color3.fromRGB(120, 255, 180)
+			orcViz.CanCollide, orcViz.CanQuery, orcViz.Anchored = false, false, true
+
+			orcTrail = Instance.new("Part")
+			orcTrail.Size = Vector3.new(0.3, 0.3, 0.3)
+			orcTrail.Material = Enum.Material.Neon
+			orcTrail.Color = Color3.fromRGB(255, 200, 90)
+			orcTrail.CanCollide, orcTrail.CanQuery, orcTrail.Anchored = false, false, true
+		end
+		orcViz.Parent = WS
+		orcTrail.Parent = WS
+
+		lhLoop = RunService.Stepped:Connect(function()
+			if S.active ~= "lock" then return end
+			local root = myRoot()
+			if not root then return end
+
+			local group, near = {}, nil
+			for id, inst in pairs(S.targets) do
+				if not inst or not inst.Parent then
+					S.targets[id] = nil
+				else
+					local tr, th = tRoot(inst), tHum(inst)
+					if tr and th then
+						local d = (tr.Position - root.Position).Magnitude
+						local dead = th.Health <= 0
+						group[#group + 1] = { inst = inst, tr = tr, th = th, d = d, dead = dead }
+						local w = dead and 1e6 or 0
+						if not near or d + w < near.d + (near.dead and 1e6 or 0) then
+							near = { tr = tr, d = d, dead = dead, inst = inst }
+						end
+					end
+				end
+			end
+
+			if #group == 0 then
+				if lhSavedCF then root.CFrame = lhSavedCF end
+				root.AssemblyLinearVelocity = Vector3.zero
+				if not lhWaiting then
+					lhWaiting = true
+					notify("Lock Hub", "Target đã rời, đang chờ")
+				end
+				return
+			end
+			lhWaiting = false
+
+			local tgt = near
+			if cluster > 0 and not focusMode then
+				local best = math.huge
+				for _, g in ipairs(group) do
+					if not g.dead then
+						local n = 0
+						for _, o in ipairs(group) do
+							if (o.tr.Position - g.tr.Position).Magnitude <= cluster then n += 1 end
+						end
+						if n < best then best = n; tgt = g end
+					end
+				end
+			end
+
+			local c = tgt.tr.Position
+			local radius = math.max(2, dist)
+			local spd = math.clamp(speed, 1, 20)
+
+			if lockType == "Back" then
+				local p = c - tgt.tr.CFrame.LookVector * dist
+				root.CFrame = faceCF(Vector3.new(p.X, c.Y, p.Z), c)
+				return
+			elseif lockType == "Oracle" then
+				local pred = predict(tgt.inst, tgt.tr)
+				orcViz.Position = pred
+				orcTrail.Position = c
+				local dir = root.Position - pred
+				if dir.Magnitude < 0.1 then dir = Vector3.new(0, 0, 1) end
+				root.CFrame = faceCF(pred + dir.Unit * math.min(dist, 3), pred)
+				return
+			elseif lockType == "Orbit" then
+				lhAngle += 0.09 * spd / 8
+				local p = c + Vector3.new(math.cos(lhAngle) * radius, 0, math.sin(lhAngle) * radius)
+				root.CFrame = faceCF(p, c)
+				return
+			elseif lockType == "Fling" then
+				lhFlip = not lhFlip
+				local look = tgt.tr.CFrame.LookVector
+				local to = lhFlip and (c - look * radius) or (c + look * radius)
+				root.CFrame = faceCF(Vector3.new(to.X, c.Y, to.Z), c)
+				if flingOn then
+					lhRefresh += 1
+					if not lhFlingBodies or lhRefresh >= 6 then
+						flingCleanup()
+						pcall(function() lhFlingBodies = makeFling(root, look) end)
+						lhRefresh = 0
+					end
+				elseif lhFlingBodies then
+					flingCleanup()
+				end
+				return
+			elseif lockType == "Stand" then
+				local back = c - tgt.tr.CFrame.LookVector * 9
+				local front = c + tgt.tr.CFrame.LookVector * 2
+				root.CFrame = faceCF(Vector3.new(back.X, c.Y, back.Z), c)
+				task.wait(0.02)
+				root.CFrame = faceCF(Vector3.new(front.X, c.Y, front.Z), c)
+				return
+			end
+
+			local pts
+			if lockType == "Triangle" then
+				local t3 = circlePoints(c, radius, 3)
+				pts = { t3[1], t3[2], t3[3],
+					(t3[1] + t3[2]) / 2, (t3[2] + t3[3]) / 2, (t3[3] + t3[1]) / 2 }
+			else
+				local n = ({ Hexagonal = 6, Star = 5, Octagon = 8, Square = 4, Twelve = 12 })[lockType] or 6
+				pts = circlePoints(c, radius, n)
+			end
+			local order = ORDERS[lockType] or ORDERS.Hexagonal
+			local a = pts[order[lhPoint]]
+			local b = pts[order[lhPoint % #order + 1]]
+			if a and b then
+				for i = 1, 4 do
+					if S.active ~= "lock" then break end
+					root.CFrame = faceCF(a:Lerp(b, i / 4), c)
+					task.wait(0.001)
+				end
+			end
+			lhPoint = lhPoint % #order + 1
+		end)
+		return true
+	end
+
+	-- Oracle feedback: đo HP để tự chỉnh
+	onAttack = onAttack
+	local pending
+	attackHooks[#attackHooks + 1] = function()
+		if S.active ~= "lock" or lockType ~= "Oracle" then return end
+		local list = {}
+		for _, inst in pairs(S.targets) do
+			local th = tHum(inst)
+			if th then list[#list + 1] = { inst = inst, hp = th.Health, t = os.clock() } end
+		end
+		if #list > 0 then pending = list[math.random(1, #list)] end
+	end
+
+	task.spawn(function()
+		while true do
+			task.wait(0.05)
+			if pending then
+				local th = tHum(pending.inst)
+				if th and os.clock() - pending.t > 0.35 then
+					ORC.swings += 1
+					ORC.step = math.max(0.002, ORC.step * 0.92)
+					if th.Health < pending.hp - 0.1 then
+						ORC.hits += 1
+						ORC.bias = math.clamp(ORC.bias - ORC.step, -0.15, 0.15)
+					else
+						ORC.bias = math.clamp(ORC.bias + ORC.step, -0.15, 0.15)
+					end
+					pending = nil
+				elseif not th then
+					pending = nil
+				end
+			end
+		end
+	end)
+
+	local SecD = Tab:Section({ Title = "Chạy" })
+	lhToggle = SecD:Toggle({ Title = "Bật Lock", Value = false, Callback = function(v)
+		if loading then return end
+		if v then
+			if not lhStart() then pcall(function() lhToggle:Set(false) end) end
+		else
+			lhStop("tay")
+		end
+	end })
+
+	Apply["lh.on"] = function(v) pcall(function() lhToggle:Set(v) end) end
+	Apply["lh.type"] = function(v) lockType = v end
+	Apply["lh.face"] = function(v) faceDir = v end
+	Apply["lh.dist"] = function(v) dist = v end
+	Apply["lh.speed"] = function(v) speed = v end
+	Apply["lh.focus"] = function(v) focusMode = v end
+	Apply["lh.cluster"] = function(v) cluster = v end
+	Apply["lh.fling"] = function(v) flingOn = v end
+	Apply["lh.flingm"] = function(v) flingMethod = v end
+	Apply["lh.flingp"] = function(v) flingPower = v end
+
+	task.spawn(function()
+		while loading do task.wait(0.2) end
+		local ids = Save["lh.ids"]
+		if type(ids) ~= "table" then return end
+		for _, id in ipairs(ids) do
+			if type(id) == "number" then S.pending[id] = true end
+		end
+		refreshTargets()
+	end)
+end)
+
+-- ============================================================
+-- TAB 2 — ASSASSINATE
+-- ============================================================
+build("Assassinate", function()
+	local Tab = Window:Tab({ Title = "Assassinate", Icon = "dagger" })
+	local SecA = Tab:Section({ Title = "Mục tiêu" })
+	local drop
+
+	drop = SecA:Dropdown({ Title = "Chọn mục tiêu", Values = {}, Value = nil,
+		Callback = function(label)
+			S.single = pickById(label)
+			if not loading then set("as.target", label) end
+		end })
+	registerSingleTargetDrop(drop)
+	addSpectatorControls(SecA, function() return S.single end)
+
+	local AC = { dash = 0.2, idle = 0.2, sx = 15, sz = 7, timing = 0.1,
+		highlight = true, combo = "None", skill = 0 }
+	local asOn, asLoop, asSavedCF = false, nil, nil
+	local hl
+
+	local function setHl(on)
+		if hl then hl:Destroy(); hl = nil end
+		if not on or not S.single then return end
+		local ch = tChar(S.single)
+		if not ch then return end
+		hl = Instance.new("Highlight")
+		hl.FillColor = Color3.fromRGB(255, 90, 90)
+		hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+		hl.FillTransparency = 0.5
+		hl.Parent = ch
+	end
+
+	local SecB = Tab:Section({ Title = "Tinh chỉnh" })
+	local cfgs = {
+		{ "as.dash", "Dash (s)", 0.1, 3, 0.2, 0.01, "dash" },
+		{ "as.idle", "Giữ (s)", 0.1, 3, 0.2, 0.01, "idle" },
+		{ "as.sx", "Slash X", 0, 60, 15, 1, "sx" },
+		{ "as.sz", "Slash Z", 0, 60, 7, 1, "sz" },
+		{ "as.timing", "Timing", 0.02, 0.5, 0.1, 0.01, "timing" },
+	}
+	for _, c in ipairs(cfgs) do
+		SecB:Slider({ Title = c[2], Step = c[6],
+			Value = { Min = c[3], Max = c[4], Default = c[5] },
+			Callback = function(v) AC[c[7]] = v; set(c[1], v) end })
+		Apply[c[1]] = function(v) AC[c[7]] = v end
+	end
+
+	SecB:Toggle({ Title = "Highlight", Value = true, Callback = function(v)
+		AC.highlight = v; set("as.hl", v); setHl(v and asOn)
+	end })
+	SecB:Dropdown({ Title = "Combo",
+		Values = { "None", "Downslam", "Uppercut", "Skill" }, Value = "None",
+		Callback = function(v) AC.combo = v; set("as.combo", v) end })
+	SecB:Slider({ Title = "Skill số", Step = 1,
+		Value = { Min = 1, Max = 4, Default = 1 },
+		Callback = function(v) AC.skill = v; set("as.skill", v) end })
+
+	Apply["as.hl"] = function(v) AC.highlight = v end
+	Apply["as.combo"] = function(v) AC.combo = v end
+	Apply["as.skill"] = function(v) AC.skill = v end
+
+	local function combo()
+		if AC.combo == "Downslam" then
+			m1down(); task.wait(0.05)
+			freefallF(); task.wait(0.1)
+			m1up()
+		elseif AC.combo == "Uppercut" then
+			jumpDown(); task.wait(0.05)
+			m1down(); task.wait(0.08)
+			m1up(); task.wait(0.05)
+			jumpUp()
+		elseif AC.combo == "Skill" then
+			skill(AC.skill)
+		end
+	end
+
+	local function asStop()
+		if asLoop then asLoop:Disconnect(); asLoop = nil end
+		setHl(false)
+		local r = myRoot()
+		if r and asSavedCF then r.CFrame = asSavedCF end
+		asOn = false
+		giveBack("as")
+	end
+	regStop(function() if S.active == "as" then asStop() end end)
+
+	local asToggle
+	local function asStart()
+		if not S.single then notify("Assassinate", "Chưa chọn mục tiêu"); return false end
+		if not netNode() then notify("Assassinate", "Chưa có Network"); return false end
+		takeOver("as")
+		asOn = true
+		asSavedCF = myRoot() and myRoot().CFrame
+		hookAttack()
+		setHl(AC.highlight)
+		notify("Assassinate", "BẬT")
+
+		asLoop = RunService.Stepped:Connect(function()
+			if S.active ~= "as" or not asOn then return end
+			local tr = tRoot(S.single)
+			local root = myRoot()
+			if not tr or not root then return end
+			local c = tr.Position
+			local look = tr.CFrame.LookVector
+
+			-- sau lưng, lệch theo trục X
+			local back = c - look * 3 + tr.CFrame.RightVector * (AC.sx / 10)
+			root.CFrame = CFrame.new(back, c)
+			task.wait(AC.timing)
+
+			m1down()
+			task.wait(0.04)
+			-- kéo về phía trước theo trục Z để cắt qua người
+			local slice = c + tr.CFrame.RightVector * (AC.sz / 10)
+			root.CFrame = CFrame.new(slice - look * 1.5, c)
+			task.wait(AC.dash)
+			m1up()
+
+			combo()
+
+			task.wait(AC.idle)
+		end)
+		return true
+	end
+
+	local SecC = Tab:Section({ Title = "Chạy" })
+	asToggle = SecC:Toggle({ Title = "Bật Assassinate", Value = false, Callback = function(v)
+		if loading then return end
+		if v then
+			if not asStart() then pcall(function() asToggle:Set(false) end) end
+		else
+			asStop()
+		end
+	end })
+	Apply["as.on"] = function(v) pcall(function() asToggle:Set(v) end) end
+
+	local SecD = Tab:Section({ Title = "Remote tay" })
+	SecD:Button({ Title = "M1Down", Callback = m1down })
+	SecD:Button({ Title = "M1Up", Callback = m1up })
+	SecD:Button({ Title = "Block giữ", Callback = blockDown })
+	SecD:Button({ Title = "Block nhả", Callback = blockUp })
+	SecD:Button({ Title = "Front Dash", Callback = function() frontDash(false) end })
+	SecD:Button({ Title = "Side Dash phải", Callback = function() sideDash("Right") end })
+	SecD:Button({ Title = "Side Dash trái", Callback = function() sideDash("Left") end })
+end)
+
+-- ============================================================
+-- TAB 3 — HYPERION
+-- ============================================================
+build("Hyperion", function()
+	local Tab = Window:Tab({ Title = "Hyperion", Icon = "zap" })
+	local SecA = Tab:Section({ Title = "Mục tiêu" })
+	local drop
+
+	drop = SecA:Dropdown({ Title = "Chọn mục tiêu", Values = {}, Value = nil,
+		Callback = function(label) S.single = pickById(label) end })
+	registerSingleTargetDrop(drop)
+	addSpectatorControls(SecA, function() return S.single end)
+
+	local HC = { height = 4, offset = 3, mode = "Fixed", face = true,
+		viz = true, noclip = true, rescue = false, drag = false }
+	local hyOn, hyLoop, hySavedCF, hyViz, hyHist = false, nil, nil, nil, {}
+
+	local SecB = Tab:Section({ Title = "Tinh chỉnh" })
+	SecB:Dropdown({ Title = "Chế độ", Values = { "Fixed", "Predict" }, Value = "Fixed",
+		Callback = function(v) HC.mode = v; set("hy.mode", v) end })
+	SecB:Slider({ Title = "Độ cao", Step = 0.5,
+		Value = { Min = 1, Max = 30, Default = 4 },
+		Callback = function(v) HC.height = v; set("hy.h", v) end })
+	SecB:Slider({ Title = "Lệch ngang", Step = 0.5,
+		Value = { Min = -20, Max = 20, Default = 3 },
+		Callback = function(v) HC.offset = v; set("hy.off", v) end })
+	SecB:Toggle({ Title = "Xoay mặt", Value = true,
+		Callback = function(v) HC.face = v; set("hy.face", v) end })
+	SecB:Toggle({ Title = "Hiện điểm bám", Value = true,
+		Callback = function(v) HC.viz = v; set("hy.viz", v) end })
+	SecB:Toggle({ Title = "Noclip", Value = true,
+		Callback = function(v) HC.noclip = v; set("hy.nc", v) end })
+	SecB:Toggle({ Title = "Cứu khi xa", Value = false,
+		Callback = function(v) HC.rescue = v; set("hy.res", v) end })
+	SecB:Toggle({ Title = "Bám theo di chuyển", Value = false,
+		Callback = function(v) HC.drag = v; set("hy.drag", v) end })
+
+	Apply["hy.mode"] = function(v) HC.mode = v end
+	Apply["hy.h"] = function(v) HC.height = v end
+	Apply["hy.off"] = function(v) HC.offset = v end
+	Apply["hy.face"] = function(v) HC.face = v end
+	Apply["hy.viz"] = function(v) HC.viz = v end
+	Apply["hy.nc"] = function(v) HC.noclip = v end
+	Apply["hy.res"] = function(v) HC.rescue = v end
+	Apply["hy.drag"] = function(v) HC.drag = v end
+
+	local savedCollide = {}
+	local function ncOn()
+		local ch = LP.Character
+		if not ch then return end
+		for _, d in ipairs(ch:GetDescendants()) do
+			if d:IsA("BasePart") then
+				savedCollide[d] = d.CanCollide
+				d.CanCollide = false
+			end
+		end
+	end
+	local function ncOff()
+		for p, v in pairs(savedCollide) do
+			if p.Parent then pcall(function() p.CanCollide = v end) end
+		end
+		savedCollide = {}
+	end
+
+	local function hyStop()
+		if hyLoop then hyLoop:Disconnect(); hyLoop = nil end
+		if hyViz then hyViz.Parent = nil end
+		ncOff()
+		local r = myRoot()
+		if r then
+			r.AssemblyLinearVelocity = Vector3.zero
+			if hySavedCF then r.CFrame = hySavedCF end
+		end
+		hyOn = false
+		hyHist = {}
+		giveBack("hy")
+	end
+	regStop(function() if S.active == "hy" then hyStop() end end)
+
+	local hyToggle
+	local function hyStart()
+		if not S.single then notify("Hyperion", "Chưa chọn mục tiêu"); return false end
+		takeOver("hy")
+		hyOn = true
+		hySavedCF = myRoot() and myRoot().CFrame
+		hookAttack()
+		notify("Hyperion", "BẬT")
+		if HC.noclip then ncOn() end
+
+		if not hyViz then
+			hyViz = Instance.new("Part")
+			hyViz.Shape = Enum.PartType.Ball
+			hyViz.Size = Vector3.new(1, 1, 1)
+			hyViz.Material = Enum.Material.Neon
+			hyViz.Color = Color3.fromRGB(120, 200, 255)
+			hyViz.Transparency = 0.35
+			hyViz.CanCollide, hyViz.CanQuery, hyViz.Anchored = false, false, true
+		end
+		hyViz.Parent = WS
+
+		hyLoop = RunService.Stepped:Connect(function(_, dt)
+			if S.active ~= "hy" or not hyOn then return end
+			local tr = tRoot(S.single)
+			local root = myRoot()
+			if not tr or not root then return end
+			local c = tr.Position
+
+			hyHist[#hyHist + 1] = c
+			if #hyHist > 8 then table.remove(hyHist, 1) end
+
+			local anchor = c
+			if HC.mode == "Predict" and #hyHist >= 3 then
+				local v = (hyHist[#hyHist] - hyHist[1]) / math.max(#hyHist - 1, 1)
+				anchor = c + v * math.clamp(ping(), 0.02, 0.2)
+			end
+			if HC.drag then
+				anchor = anchor + tr.AssemblyLinearVelocity * dt * 0.5
+			end
+
+			local want = anchor + Vector3.new(0, HC.height, 0) + tr.CFrame.RightVector * HC.offset
+			if HC.rescue and (root.Position - want).Magnitude > 25 then
+				root.CFrame = CFrame.new(want, c)
+			else
+				root.CFrame = HC.face and CFrame.new(want, c) or CFrame.new(want)
+			end
+			root.AssemblyLinearVelocity = Vector3.zero
+			if HC.viz then hyViz.Position = want end
+		end)
+		return true
+	end
+
+	local SecC = Tab:Section({ Title = "Chạy" })
+	hyToggle = SecC:Toggle({ Title = "Bật Hyperion", Value = false, Callback = function(v)
+		if loading then return end
+		if v then
+			if not hyStart() then pcall(function() hyToggle:Set(false) end) end
+		else
+			hyStop()
+		end
+	end })
+	Apply["hy.on"] = function(v) pcall(function() hyToggle:Set(v) end) end
+end)
+
+-- ============================================================
+-- TAB 4 — VENICE LOCK
+-- ============================================================
+build("VeniceLock", function()
+	local Tab = Window:Tab({ Title = "Venice Lock", Icon = "anchor" })
+	local SecA = Tab:Section({ Title = "Mục tiêu" })
+	local drop
+
+	drop = SecA:Dropdown({ Title = "Chọn mục tiêu", Values = {}, Value = nil,
+		Callback = function(label) S.single = pickById(label) end })
+	registerSingleTargetDrop(drop)
+	addSpectatorControls(SecA, function() return S.single end)
+
+	local VL = { pos = "Back", yLayer = 0, lift = 120, horizontal = 40,
+		follow = 2, gain = 16 }
+	local vlOn, vlLoop, vlSavedCF = false, nil, nil
+
+	local SecB = Tab:Section({ Title = "Tinh chỉnh" })
+	SecB:Dropdown({ Title = "Vị trí",
+		Values = { "Back", "Front", "Left", "Right", "Above" }, Value = "Back",
+		Callback = function(v) VL.pos = v; set("vl.pos", v) end })
+	SecB:Slider({ Title = "Tầng Y", Step = 0.5,
+		Value = { Min = -10, Max = 20, Default = 0 },
+		Callback = function(v) VL.yLayer = v; set("vl.y", v) end })
+	SecB:Slider({ Title = "Lực nâng", Step = 5,
+		Value = { Min = 20, Max = 400, Default = 120 },
+		Callback = function(v) VL.lift = v; set("vl.lift", v) end })
+	SecB:Slider({ Title = "Lực ngang", Step = 5,
+		Value = { Min = 10, Max = 200, Default = 40 },
+		Callback = function(v) VL.horizontal = v; set("vl.h", v) end })
+	SecB:Slider({ Title = "Khoảng cách", Step = 0.5,
+		Value = { Min = 0.5, Max = 15, Default = 2 },
+		Callback = function(v) VL.follow = v; set("vl.f", v) end })
+	SecB:Slider({ Title = "Lực bám", Step = 1,
+		Value = { Min = 4, Max = 60, Default = 16 },
+		Callback = function(v) VL.gain = v; set("vl.gain", v) end })
+
+	Apply["vl.pos"] = function(v) VL.pos = v end
+	Apply["vl.y"] = function(v) VL.yLayer = v end
+	Apply["vl.lift"] = function(v) VL.lift = v end
+	Apply["vl.h"] = function(v) VL.horizontal = v end
+	Apply["vl.f"] = function(v) VL.follow = v end
+	Apply["vl.gain"] = function(v) VL.gain = v end
+
+	local function vlStop()
+		if vlLoop then vlLoop:Disconnect(); vlLoop = nil end
+		local r = myRoot()
+		if r then
+			r.AssemblyLinearVelocity = Vector3.zero
+			if vlSavedCF then r.CFrame = vlSavedCF end
+		end
+		vlOn = false
+		giveBack("vl")
+	end
+	regStop(function() if S.active == "vl" then vlStop() end end)
+
+	local vlToggle
+	local function vlStart()
+		if not S.single then notify("Venice Lock", "Chưa chọn mục tiêu"); return false end
+		takeOver("vl")
+		vlOn = true
+		vlSavedCF = myRoot() and myRoot().CFrame
+		notify("Venice Lock", "BẬT")
+		vlLoop = RunService.Stepped:Connect(function()
+			if S.active ~= "vl" or not vlOn then return end
+			local tr = tRoot(S.single)
+			local root = myRoot()
+			if not tr or not root then return end
+			local c = tr.Position
+			local f = VL.follow
+
+			local want
+			if VL.pos == "Back" then
+				want = c - tr.CFrame.LookVector * f
+			elseif VL.pos == "Front" then
+				want = c + tr.CFrame.LookVector * f
+			elseif VL.pos == "Left" then
+				want = c - tr.CFrame.RightVector * f
+			elseif VL.pos == "Right" then
+				want = c + tr.CFrame.RightVector * f
+			else
+				want = c + Vector3.new(0, f, 0)
+			end
+			want = want + Vector3.new(0, VL.yLayer, 0)
+
+			local delta = want - root.Position
+			root.CFrame = CFrame.new(want, c)
+			local hv = Vector3.new(delta.X, 0, delta.Z) * (VL.horizontal / 40) * VL.gain / 16
+			local vv = math.clamp(delta.Y * 8, -VL.lift, VL.lift)
+			root.AssemblyLinearVelocity = Vector3.new(hv.X, vv, hv.Z)
+		end)
+		return true
+	end
+
+	local SecC = Tab:Section({ Title = "Chạy" })
+	vlToggle = SecC:Toggle({ Title = "Bật Venice Lock", Value = false, Callback = function(v)
+		if loading then return end
+		if v then
+			if not vlStart() then pcall(function() vlToggle:Set(false) end) end
+		else
+			vlStop()
+		end
+	end })
+	Apply["vl.on"] = function(v) pcall(function() vlToggle:Set(v) end) end
+end)
+
+-- ============================================================
+-- TAB 5 — AEGIS
+-- ============================================================
+build("Aegis", function()
+	local Tab = Window:Tab({ Title = "Aegis", Icon = "shield" })
+	local AG = { height = 500, near = 70, hopmin = 9, hopmax = 18,
+		burst = 3, gap = 0.045, cone = 75, scramble = true, jump = true }
+	local agOn, agLoop, agAnchor = false, nil, nil
+	local agSaved, agSide, agLast = nil, 1, 0
+
+	local SecA = Tab:Section({ Title = "Cấu hình" })
+	local agCfg = {
+		{ "ae.h", "Độ cao", 20, 900, 500, 10, "height" },
+		{ "ae.near", "Bán kính cảnh báo", 10, 200, 70, 5, "near" },
+		{ "ae.hop", "Bước nhảy", 3, 40, 12, 1, "hop" },
+		{ "ae.burst", "Số nhịp né", 1, 6, 3, 1, "burst" },
+		{ "ae.gap", "Nhịp", 0.02, 0.2, 0.045, 0.005, "gap" },
+	}
+	for _, c in ipairs(agCfg) do
+		SecA:Slider({ Title = c[2], Step = c[6],
+			Value = { Min = c[3], Max = c[4], Default = c[5] },
+			Callback = function(v)
+				if c[7] == "hop" then
+					AG.hopmin, AG.hopmax = v * 0.6, v
+				else
+					AG[c[7]] = v
+				end
+				set(c[1], v)
+			end })
+	end
+	SecA:Toggle({ Title = "Scramble", Value = true,
+		Callback = function(v) AG.scramble = v; set("ae.scr", v) end })
+	SecA:Toggle({ Title = "Nhảy", Value = true,
+		Callback = function(v) AG.jump = v; set("ae.jump", v) end })
+
+	Apply["ae.scr"] = function(v) AG.scramble = v end
+	Apply["ae.jump"] = function(v) AG.jump = v end
+	Apply["ae.h"] = function(v) AG.height = v end
+	Apply["ae.near"] = function(v) AG.near = v end
+	Apply["ae.burst"] = function(v) AG.burst = v end
+	Apply["ae.gap"] = function(v) AG.gap = v end
+
+	local DIRS = { 0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180 }
+	local RADII = { 3, 6, 10, 15, 21, 30 }
+	local VERTS = { 0, 6, 12, -6 }
+
+	local function blocked(from, dir, ignore)
+		local rp = RaycastParams.new()
+		rp.FilterType = Enum.RaycastFilterType.Exclude
+		rp.FilterDescendantsInstances = ignore
+		return WS:Blockcast(CFrame.new(from), Vector3.new(3, 4, 3), dir, rp) ~= nil
+	end
+
+	local function freeSpot(root, target)
+		local base = target - root.Position
+		if base.Magnitude < 0.1 then return target end
+		local flat = Vector3.new(base.X, 0, base.Z)
+		if flat.Magnitude < 0.1 then return target end
+		local unit = flat.Unit
+		local ignore = { LP.Character }
+
+		for _, vy in ipairs(VERTS) do
+			for _, deg in ipairs(DIRS) do
+				local dir = CFrame.Angles(0, math.rad(deg), 0) * unit
+				local clear = true
+				for _, r in ipairs(RADII) do
+					if blocked(root.Position + Vector3.new(0, vy, 0), dir * r, ignore) then
+						clear = false
+						break
+					end
+				end
+				if clear then
+					return root.Position + dir * math.min(flat.Magnitude, 30) + Vector3.new(0, vy, 0)
+				end
+			end
+		end
+		return target
+	end
+
+	local function agStop()
+		if agLoop then agLoop:Disconnect(); agLoop = nil end
+		local r = myRoot()
+		if r then
+			r.AssemblyLinearVelocity = Vector3.zero
+			if agSaved then r.CFrame = agSaved end
+			local h = myHum()
+			if h then pcall(function() h.PlatformStand = false end) end
+		end
+		agAnchor = nil
+		agOn = false
+		giveBack("ae")
+	end
+	regStop(function() if S.active == "ae" then agStop() end end)
+
+	local agToggle
+	local function agStart()
+		local r = myRoot()
+		if not r then return false end
+		takeOver("ae")
+		agOn = true
+		agSaved = r.CFrame
+		agAnchor = r.Position
+		notify("Aegis", "BẬT")
+		local h = myHum()
+		if h then pcall(function() h:ChangeState(Enum.HumanoidStateType.Physics) end) end
+
+		agLoop = RunService.Stepped:Connect(function()
+			if S.active ~= "ae" or not agOn then return end
+			local root = myRoot()
+			if not root then return end
+			local my = root.Position
+
+			local danger, tgt, tvel
+			for _, p in ipairs(Players:GetPlayers()) do
+				if p ~= LP then
+					local tr = tRoot(p)
+					if tr then
+						local d = (tr.Position - my).Magnitude
+						if d < AG.near and (not danger or d < danger) then
+							danger, tgt, tvel = d, tr.Position, tr.AssemblyLinearVelocity
+						end
+					end
+				end
+			end
+
+			local want = agAnchor
+			if tgt then
+				want = freeSpot(root, tgt)
+				-- chống lock: né vuông góc với hướng bay của nó
+				if AG.scramble and tvel and tvel.Magnitude > 5 then
+					local perp = Vector3.new(-tvel.Z, 0, tvel.X).Unit * agSide
+					want = want + perp * 6
+				end
+				local up = AG.height - (my.Y - tgt.Y)
+				if up > 0 then want = want + Vector3.new(0, math.min(up, 40), 0) end
+			end
+
+			local delta = want - my
+			if delta.Magnitude > 0.4 then
+				local unit = delta.Unit
+				for i = 1, AG.burst do
+					if S.active ~= "ae" then break end
+					local step = unit * math.clamp(delta.Magnitude / i, 0, AG.hopmax)
+					root.CFrame = CFrame.new(my + step, my + step + (tgt and (tgt - my) or Vector3.new(0, 0, 1)))
+					root.AssemblyLinearVelocity = step / math.max(AG.gap, 0.01) * 2
+					task.wait(AG.gap)
+				end
+			end
+
+			if AG.jump and tgt and danger and danger < AG.near * 0.5 then
+				if os.clock() - agLast > 0.6 then
+					agLast = os.clock()
+					jumpDown()
+					task.wait(0.05)
+					jumpUp()
+					agSide = -agSide
+				end
+			end
+		end)
+		return true
+	end
+
+	local SecB = Tab:Section({ Title = "Chạy" })
+	agToggle = SecB:Toggle({ Title = "Bật Aegis", Value = false, Callback = function(v)
+		if loading then return end
+		if v then
+			if not agStart() then pcall(function() agToggle:Set(false) end) end
+		else
+			agStop()
+		end
+	end })
+	Apply["ae.on"] = function(v) pcall(function() agToggle:Set(v) end) end
+end)
+
+-- ============================================================
+-- TAB 6 — DIAGNOSTIC
+-- ============================================================
+build("Diagnostic", function()
+	local Tab = Window:Tab({ Title = "Diagnostic", Icon = "flask-conical" })
+	local DG = { dur = 6 }
+	local rep = {}
+
+	local function add(s)
+		rep[#rep + 1] = s
+		print("[DIAG] " .. s)
+	end
+
+	local SecA = Tab:Section({ Title = "Bộ test" })
+	SecA:Slider({ Title = "Thời lượng", Step = 1,
+		Value = { Min = 2, Max = 20, Default = 6 },
+		Callback = function(v) DG.dur = v end })
+
+	local function test(name, fn)
+		task.spawn(function()
+			local r0 = myRoot()
+			if not r0 then add(name .. ": không có nhân vật"); return end
+			local start = r0.Position
+			add(name .. ": bắt đầu")
+			pcall(fn)
+			task.wait(DG.dur)
+			local r1 = myRoot()
+			add(string.format("%s: dịch %.2f studs | vel %.1f",
+				name, r1 and (r1.Position - start).Magnitude or -1,
+				r1 and r1.AssemblyLinearVelocity.Magnitude or -1))
+		end)
+	end
+
+	SecA:Button({ Title = "Test ném tại chỗ", Icon = "arrow-up", Callback = function()
+		test("ném", function()
+			local r = myRoot()
+			if r then r.AssemblyLinearVelocity = Vector3.new(0, 80, 0) end
+		end)
+	end })
+	SecA:Button({ Title = "Test CFrame + velocity", Icon = "move", Callback = function()
+		test("cframe", function()
+			local r = myRoot()
+			if not r then return end
+			for _ = 1, 40 do
+				r.CFrame = r.CFrame + Vector3.new(0, 0.6, 0)
+				r.AssemblyLinearVelocity = Vector3.new(0, 12, 0)
+				task.wait(0.05)
+			end
+		end)
+	end })
+	SecA:Button({ Title = "Test anchored", Icon = "pin", Callback = function()
+		test("anchored", function()
+			local r = myRoot()
+			if not r then return end
+			r.Anchored = true
+			task.wait(DG.dur - 1)
+			r.Anchored = false
+		end)
+	end })
+	SecA:Button({ Title = "Test FrontDash remote", Icon = "zap", Callback = function()
+		test("frontdash", function() frontDash(false) end)
+	end })
+	SecA:Button({ Title = "Test M1 remote", Icon = "sword", Callback = function()
+		test("m1", function() m1down(); task.wait(0.08); m1up() end)
+	end })
+
+	local function doCopy()
+		local text = string.format("Venice Diagnostic — %s\n%s",
+			os.date("%Y-%m-%d %H:%M:%S"), table.concat(rep, "\n"))
+		if #rep == 0 then notify("Diagnostic", "Chưa có dữ liệu"); return end
+		local funcs = { "setclipboard", "writeclipboard", "toClipboard", "write_clipboard",
+			"syn_write_clipboard", "set_clipboard", "Clipboard.set" }
+		local done = false
+		for _, n in ipairs(funcs) do
+			local f = rawget(getfenv(), n) or (getgenv and getgenv()[n])
+			if type(f) == "function" and pcall(f, text) then done = true; break end
+		end
+		pcall(function()
+			if makefolder and isfolder and not isfolder("VeniceScan") then makefolder("VeniceScan") end
+			writefile("VeniceScan/latest.txt", text)
+			writefile("VeniceScan/diag_" .. os.time() .. ".txt", text)
+		end)
+		print("===== DIAG =====")
+		print(text)
+		notify("Diagnostic", done and "Đã copy + lưu" or "Copy lỗi, đã lưu file")
+	end
+
+	local function floatBtn()
+		pcall(function()
+			local old = LP.PlayerGui:FindFirstChild("VeniceCopyBtn")
+			if old then old:Destroy() end
+			local g = Instance.new("ScreenGui")
+			g.Name = "VeniceCopyBtn"; g.ResetOnSpawn = false; g.DisplayOrder = 600
+			g.Parent = LP:WaitForChild("PlayerGui")
+			local b = Instance.new("TextButton")
+			b.Size = UDim2.fromOffset(46, 46)
+			b.Position = UDim2.new(0, 16, 0.5, 0)
+			b.BackgroundColor3 = Color3.fromRGB(30, 32, 46)
+			b.Text = "⧉"
+			b.TextColor3 = Color3.new(1, 1, 1)
+			b.TextSize = 20
+			b.BorderSizePixel = 0
+			b.Parent = g
+			local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(1, 0); c.Parent = b
+			b.MouseButton1Click:Connect(doCopy)
+		end)
+	end
+
+	local SecB = Tab:Section({ Title = "Kết quả" })
+	SecB:Button({ Title = "Copy + lưu file", Icon = "clipboard", Callback = doCopy })
+	SecB:Button({ Title = "Hiện nút copy nổi", Icon = "circle", Callback = floatBtn })
+	SecB:Button({ Title = "Xoá kết quả", Icon = "trash-2", Callback = function() rep = {} end })
+end)
+
+-- ============================================================
+-- TAB 7 — VANTA
+-- ============================================================
+build("Vanta", function()
+	local Tab = Window:Tab({ Title = "Vanta", Icon = "wind" })
+	local VN = { speed = 220, rear = 4, arc = 6, range = 60, cd = 0.6,
+		grav = true, noclip = true }
+	local vnBusy, vnRemote, vnArgs = false, nil, nil
+	local vnGui, savedCollide = nil, {}
+
+	local SecA = Tab:Section({ Title = "Cấu hình" })
+	local vnCfg = {
+		{ "vn.sp", "Tốc độ", 40, 600, 220, 10, "speed" },
+		{ "vn.rear", "Lùi sau", 0, 20, 4, 0.5, "rear" },
+		{ "vn.arc", "Độ cong", 0, 20, 6, 0.5, "arc" },
+		{ "vn.range", "Tầm", 10, 200, 60, 5, "range" },
+		{ "vn.cd", "Hồi", 0.1, 3, 0.6, 0.1, "cd" },
+	}
+	for _, c in ipairs(vnCfg) do
+		SecA:Slider({ Title = c[2], Step = c[6],
+			Value = { Min = c[3], Max = c[4], Default = c[5] },
+			Callback = function(v) VN[c[7]] = v; set(c[1], v) end })
+		Apply[c[1]] = function(v) VN[c[7]] = v end
+	end
+	SecA:Toggle({ Title = "Trọng lực", Value = true,
+		Callback = function(v) VN.grav = v; set("vn.g", v) end })
+	SecA:Toggle({ Title = "Noclip", Value = true,
+		Callback = function(v) VN.noclip = v; set("vn.nc", v) end })
+	Apply["vn.g"] = function(v) VN.grav = v end
+	Apply["vn.nc"] = function(v) VN.noclip = v end
+
+	-- học remote dash
+	task.spawn(function()
+		local ok, mt = pcall(getrawmetatable, game)
+		if not ok or not mt or not mt.__namecall then return end
+		local old = mt.__namecall
+		pcall(setreadonly, mt, false)
+		mt.__namecall = newcclosure(function(self, ...)
+			if getnamecallmethod() == "FireServer" and typeof(self) == "Instance"
+				and self.Name == "Network" then
+				local a = ...
+				if type(a) == "table" and (a.Request == "FrontDash" or a.Request == "SideDashEffects") then
+					vnRemote = a.Request
+					vnArgs = a
+				end
+			end
+			return old(self, ...)
+		end)
+		pcall(setreadonly, mt, true)
+	end)
+
+	local function ncOn()
+		local ch = LP.Character
+		if not ch then return end
+		for _, d in ipairs(ch:GetDescendants()) do
+			if d:IsA("BasePart") then
+				savedCollide[d] = d.CanCollide
+				d.CanCollide = false
+			end
+		end
+	end
+	local function ncOff()
+		for p, v in pairs(savedCollide) do
+			if p.Parent then pcall(function() p.CanCollide = v end) end
+		end
+		savedCollide = {}
+	end
+
+	local function dash()
+		if vnBusy then return end
+		local r = myRoot()
+		if not r then return end
+		vnBusy = true
+		if VN.noclip then ncOn() end
+		if vnRemote then
+			local t = { Request = vnRemote }
+			if vnArgs then
+				for k, v in pairs(vnArgs) do if k ~= "Request" then t[k] = v end end
+			end
+			local n = netNode()
+			if n then pcall(function() n:FireServer(t) end) end
+		else
+			frontDash(false)
+		end
+
+		local cam = Camera.CFrame.LookVector
+		local start = r.Position
+		local target = start + cam * VN.range
+		local back = start - cam * VN.rear
+		local mid = (start + target) / 2 + Vector3.new(0, VN.arc, 0)
+		local steps = math.clamp(math.floor(VN.range / 3), 8, 40)
+
+		for i = 1, steps do
+			local t = i / steps
+			local p = (1 - t) * (1 - t) * back + 2 * (1 - t) * t * mid + t * t * target
+			r.CFrame = CFrame.new(p, p + cam)
+			r.AssemblyLinearVelocity = cam * VN.speed
+			task.wait(VN.cd / steps)
+		end
+
+		if VN.grav then r.AssemblyLinearVelocity = Vector3.zero end
+		if VN.noclip then ncOff() end
+		vnBusy = false
+	end
+
+	local SecB = Tab:Section({ Title = "Chạy" })
+	SecB:Button({ Title = "Dash theo camera", Icon = "zap", Callback = dash })
+	SecB:Button({ Title = "Hiện nút nổi", Icon = "circle", Callback = function()
+		if vnGui then vnGui:Destroy() end
+		vnGui = Instance.new("ScreenGui")
+		vnGui.Name = "VantaBtn"; vnGui.ResetOnSpawn = false; vnGui.DisplayOrder = 500
+		vnGui.Parent = LP:WaitForChild("PlayerGui")
+		local b = Instance.new("TextButton")
+		b.AnchorPoint = Vector2.zero
+		b.Position = UDim2.new(1, -84, 0.6, 0)
+		b.Size = UDim2.fromOffset(64, 64)
+		b.BackgroundColor3 = Color3.fromRGB(28, 30, 44)
+		b.Text = "VN"; b.TextColor3 = Color3.new(1, 1, 1)
+		b.Font = Enum.Font.GothamBold; b.TextSize = 16; b.BorderSizePixel = 0
+		b.Parent = vnGui
+		local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(1, 0); c.Parent = b
+
+		local pts, drag, posO, sizeO, pinchO = {}, nil, nil, nil, nil
+		local function two()
+			local a, bb
+			for k in pairs(pts) do
+				if not a then a = k elseif not bb then bb = k end
+			end
+			return a, bb
+		end
+		b.InputBegan:Connect(function(input)
+			if input.UserInputType ~= Enum.UserInputType.Touch then return end
+			pts[input] = input.Position
+			local n = 0
+			for _ in pairs(pts) do n += 1 end
+			if n == 1 then
+				drag, posO = input.Position, b.Position
+			elseif n == 2 then
+				local a, bb = two()
+				pinchO = (pts[a] - pts[bb]).Magnitude
+				sizeO = b.AbsoluteSize
+			end
+		end)
+		UIS.InputChanged:Connect(function(input)
+			if not pts[input] then return end
+			pts[input] = input.Position
+			local n = 0
+			for _ in pairs(pts) do n += 1 end
+			if n == 1 and drag then
+				local d = input.Position - drag
+				b.Position = UDim2.new(0, posO.X.Offset + d.X, 0, posO.Y.Offset + d.Y)
+			elseif n == 2 and pinchO and pinchO > 0 then
+				local a, bb = two()
+				if not a or not bb then return end
+				local cur = (pts[a] - pts[bb]).Magnitude
+				local sc = math.clamp(cur / pinchO, 0.6, 2.2)
+				b.Size = UDim2.fromOffset(sizeO.X * sc, sizeO.Y * sc)
+			end
+		end)
+		UIS.InputEnded:Connect(function(input)
+			if pts[input] then pts[input] = nil end
+			local n = 0
+			for _ in pairs(pts) do n += 1 end
+			if n == 0 then drag, pinchO = nil, nil end
+		end)
+		b.MouseButton1Click:Connect(dash)
+	end })
+	SecB:Button({ Title = "Ẩn nút nổi", Icon = "eye-off", Callback = function()
+		if vnGui then vnGui:Destroy(); vnGui = nil end
+	end })
+end)
+
+-- ============================================================
+-- TAB 8 — CÀI ĐẶT
+-- ============================================================
+build("Settings", function()
+	local Tab = Window:Tab({ Title = "Cài đặt", Icon = "settings" })
+	local SecA = Tab:Section({ Title = "Giao diện" })
+	SecA:Slider({ Title = "Cỡ UI", Step = 0.05,
+		Value = { Min = 0.6, Max = 1.4, Default = 1 },
+		Callback = function(v)
+			pcall(function() Window:SetUIScale(v) end)
+			set("st.scale", v)
+		end })
+	Apply["st.scale"] = function(v) pcall(function() Window:SetUIScale(v) end) end
+
+	local SecB = Tab:Section({ Title = "Dữ liệu" })
+	SecB:Button({ Title = "Tắt tất cả", Icon = "power", Callback = function()
+		stopAll()
+		stopSpectator()
+		notify("Cài đặt", "Đã tắt toàn bộ")
+	end })
+	SecB:Button({ Title = "Lưu ngay", Icon = "save", Callback = function()
+		writeSave(); notify("Cài đặt", "Đã lưu")
+	end })
+	SecB:Button({ Title = "Xoá cấu hình", Icon = "trash-2", Callback = function()
+		pcall(function() delfile(SAVE_PATH) end)
+		Save = {}
+		notify("Cài đặt", "Đã xoá")
+	end })
+end)
+
+-- ============================================================
+-- KHỞI ĐỘNG
+-- ============================================================
+Save = readSave()
+for k, v in pairs(Save) do
+	if Apply[k] then pcall(Apply[k], v) end
+end
+loading = false
+print("[VH] config xong")
+
+task.spawn(function()
+	local n = 0
+	while true do
+		task.wait(2)
+		n += 1
+		if n % 2 == 0 then pcall(scanDummies) end
+		pcall(refreshTargets)
+	end
+end)
+task.spawn(function()
+	task.wait(0.6)
+	pcall(scanDummies)
+	pcall(refreshTargets)
+end)
+
+print("[VH] sẵn sàng")
+notify("Venice Hub", "Đã nạp")
