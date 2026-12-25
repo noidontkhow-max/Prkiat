@@ -17,7 +17,7 @@ A WindUI-based testing & utility hub with multi-target lock modes, Oracle v3 pre
 
 ### Integrity & Verification
 - Verify **SHA-256** before running any build (clarify whether the hash matches the raw script or the merged `.txt` file).
-- `V1.6` SHA-256: `d85c25951c448bcfd8a268c3c7fb58f16723c9d8a669e7135c517407d3116eb3`
+- `V1.6` SHA-256: `e232e05129b6c748a38dc05d1d7f999790595abc229cb3b16b6ace02a98f9c33`
 
 ## Recent Changelog
 - **V1.6 (25/12/2026):** Updated release metadata & checksums; continued hub refinements.
@@ -48,7 +48,7 @@ Hub thử nghiệm và tiện ích nền WindUI với khóa đa mục tiêu, d�
 
 ### Kiểm tra tính toàn vẹn
 - Đối chiếu **SHA-256** trước khi chạy (ghi rõ mã khớp với file script gốc hay file `.txt` đã gộp).
-- SHA-256 `V1.6`: `d85c25951c448bcfd8a268c3c7fb58f16723c9d8a669e7135c517407d3116eb3`
+- SHA-256 `V1.6`: `e232e05129b6c748a38dc05d1d7f999790595abc229cb3b16b6ace02a98f9c33`
 
 ## Lịch sử cập nhật gần đây
 - **V1.6 (25/12/2026):** Cập nhật thông tin bản phát hành & mã kiểm tra; tiếp tục tinh chỉnh hub.
